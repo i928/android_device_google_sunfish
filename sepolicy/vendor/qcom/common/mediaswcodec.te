@@ -1,3 +1,5 @@
 get_prop(mediaswcodec, vendor_display_prop)
 allow mediaswcodec gpu_device:chr_file { ioctl open read write };
 allow mediaswcodec sysfs_msm_subsys:dir search;
+# Allow mediaswcodec to read Qualcomm graphics/subsystem sysfs nodes
+allow mediaswcodec sysfs_msm_subsys:file r_file_perms;
