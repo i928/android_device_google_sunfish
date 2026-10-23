@@ -4,6 +4,11 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 
+# Zip and version names carry the build time (lineage-23.2-YYYYMMDD_HHMMSS-...),
+# so several builds on one day are told apart. Must be set before the inherit
+# below: vendor/lineage/config/version.mk reads it.
+LINEAGE_VERSION_APPEND_TIME_OF_DAY := true
+
 # Inherit some common Lineage stuff.
 # CAS: AIDL com.android.hardware.cas APEX instead of HIDL cas@1.2-service.
 # Read by build/make/target/product/base_vendor.mk, so it must be set before the inherits.
