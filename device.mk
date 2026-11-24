@@ -668,6 +668,7 @@ PRODUCT_VENDOR_PROPERTIES += ro.soc.model=SM7150
 
 # USB webcam (UVC gadget + DeviceAsWebcam)
 PRODUCT_VENDOR_PROPERTIES += ro.usb.uvc.enabled=true
+PRODUCT_PACKAGES += DeviceAsWebcamOverlay
 
 # Update soong config namespace
 -include vendor/google/build/soong/soong_config_namespace/qcril_oemhook.mk
