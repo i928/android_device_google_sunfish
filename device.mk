@@ -668,5 +668,8 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/virtual_ab_ota_retrofit.mk)
 PRODUCT_VENDOR_PROPERTIES += ro.soc.manufacturer=Qualcomm
 PRODUCT_VENDOR_PROPERTIES += ro.soc.model=SM7150
 
+# USB webcam (UVC gadget + DeviceAsWebcam)
+PRODUCT_VENDOR_PROPERTIES += ro.usb.uvc.enabled=true
+
 # Update soong config namespace
 -include vendor/google/build/soong/soong_config_namespace/qcril_oemhook.mk
