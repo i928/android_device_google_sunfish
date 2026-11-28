@@ -22,19 +22,17 @@ cc_binary {
     relative_install_path: "hw",
     init_rc: ["android.hardware.usb.gadget-service.sunfish.rc"],
     vintf_fragments: [
-        "android.hardware.usb.gadget@1.1-service.sunfish.xml",
+        "android.hardware.usb.gadget-service.sunfish.xml",
     ],
     srcs: ["service_gadget.cpp", "UsbGadget.cpp"],
     shared_libs: [
-        "android.hardware.usb.gadget@1.0",
-        "android.hardware.usb.gadget@1.1",
+        "android.hardware.usb.gadget-V1-ndk",
         "libbase",
+        "libbinder_ndk",
         "libcutils",
-        "libhardware",
-        "libhidlbase",
         "liblog",
         "libutils",
     ],
-    static_libs: ["libpixelusb"],
+    static_libs: ["libpixelusb-aidl"],
     proprietary: true,
 }
