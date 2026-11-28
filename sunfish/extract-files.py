@@ -64,6 +64,7 @@ blob_fixups: blob_fixups_user_type = {
         'vendor/bin/hw/android.hardware.rebootescrow-service.citadel',
         'vendor/lib64/android.hardware.keymaster@4.1-impl.nos.so',
     ): blob_fixup()
+        .replace_needed('libcrypto.so', 'libcrypto-v33.so')
         .add_needed('libcrypto_shim.so'),
     'vendor/lib64/libgooglecamerahal.so': blob_fixup()
         .add_needed('libmeminfo_shim.so'),
