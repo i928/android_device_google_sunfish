@@ -14,37 +14,36 @@
  * limitations under the License.
  */
 
+
 #define LOG_TAG "android.hardware.usb.gadget-service.sunfish"
 
-#include <hidl/HidlTransportSupport.h>
+#include <android/binder_manager.h>
+#include <android/binder_process.h>
+#include <utils/Log.h>
+
 #include "UsbGadget.h"
 
-using android::sp;
-
-// libhwbinder:
-using android::hardware::configureRpcThreadpool;
-using android::hardware::joinRpcThreadpool;
-
-// Generated HIDL files
-using android::hardware::usb::gadget::V1_1::IUsbGadget;
-using android::hardware::usb::gadget::V1_1::implementation::UsbGadget;
-
-using android::OK;
-using android::status_t;
+using ::aidl::android::hardware::usb::gadget::UsbGadget;
 
 int main() {
-    android::sp<IUsbGadget> service = new UsbGadget();
-    configureRpcThreadpool(2, true /*callerWillJoin*/);
-    status_t status = service->registerAsService();
+    // Like the HIDL service: one binder thread plus the main thread, so a
+    // getCurrentUsbFunctions() can be answered while setCurrentUsbFunctions()
+    // waits for the ffs pull-up.
+    ABinderProcess_setThreadPoolMaxThreadCount(1);
+    ABinderProcess_startThreadPool();
 
-    if (status != OK) {
+    std::shared_ptr<UsbGadget> usbGadget = ndk::SharedRefBase::make<UsbGadget>();
+    const std::string instance = std::string() + UsbGadget::descriptor + "/default";
+    binder_status_t status =
+            AServiceManager_addService(usbGadget->asBinder().get(), instance.c_str());
+    if (status != STATUS_OK) {
         ALOGE("Cannot register USB Gadget HAL service");
-        return 1;
+        return EXIT_FAILURE;
     }
 
     ALOGI("USB gadget HAL Ready.");
-    joinRpcThreadpool();
-    // Under noraml cases, execution will not reach this line.
+    ABinderProcess_joinThreadPool();
+    // Under normal cases, execution will not reach this line.
     ALOGI("USB gadget HAL failed to join thread pool.");
-    return 1;
+    return EXIT_FAILURE;
 }

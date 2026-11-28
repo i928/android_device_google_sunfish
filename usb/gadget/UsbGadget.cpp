@@ -14,24 +14,34 @@
  * limitations under the License.
  */
 
-#define LOG_TAG "android.hardware.usb.gadget@1.1-service.sunfish"
+
+#define LOG_TAG "android.hardware.usb.gadget-service.sunfish"
 
 #include "UsbGadget.h"
-#include <dirent.h>
-#include <fcntl.h>
-#include <stdio.h>
-#include <sys/inotify.h>
-#include <sys/mount.h>
-#include <sys/stat.h>
-#include <sys/types.h>
+
+#include <android-base/strings.h>
 #include <unistd.h>
 
+
+namespace aidl {
 namespace android {
 namespace hardware {
 namespace usb {
 namespace gadget {
-namespace V1_1 {
-namespace implementation {
+
+using ::android::base::ReadFileToString;
+using ::android::base::Trim;
+using ::android::base::WriteStringToFile;
+using ::android::hardware::google::pixel::usb::addAdb;
+using ::android::hardware::google::pixel::usb::addGenericAndroidFunctions;
+using ::android::hardware::google::pixel::usb::getVendorFunctions;
+using ::android::hardware::google::pixel::usb::kDebug;
+using ::android::hardware::google::pixel::usb::kDisconnectWaitUs;
+using ::android::hardware::google::pixel::usb::linkFunction;
+using ::android::hardware::google::pixel::usb::resetGadget;
+using ::android::hardware::google::pixel::usb::setVidPid;
+
+static MonitorFfs monitorFfs(kGadgetName);
 
 UsbGadget::UsbGadget() {
     if (access(OS_DESC_PATH, R_OK) != 0) {
@@ -40,24 +50,48 @@ UsbGadget::UsbGadget() {
     }
 }
 
-void currentFunctionsAppliedCallback(bool functionsApplied, void *payload) {
-    UsbGadget *gadget = (UsbGadget *)payload;
+static void currentFunctionsAppliedCallback(bool functionsApplied, void* payload) {
+    UsbGadget* gadget = (UsbGadget*)payload;
     gadget->mCurrentUsbFunctionsApplied = functionsApplied;
 }
 
-Return<void> UsbGadget::getCurrentUsbFunctions(const sp<V1_0::IUsbGadgetCallback> &callback) {
-    Return<void> ret = callback->getCurrentUsbFunctionsCb(
-        mCurrentUsbFunctions,
-        mCurrentUsbFunctionsApplied ? Status::FUNCTIONS_APPLIED : Status::FUNCTIONS_NOT_APPLIED);
-    if (!ret.isOk())
-        ALOGE("Call to getCurrentUsbFunctionsCb failed %s", ret.description().c_str());
-
-    return Void();
+ndk::ScopedAStatus UsbGadget::getCurrentUsbFunctions(
+        const std::shared_ptr<IUsbGadgetCallback>& callback, int64_t transactionId) {
+    if (callback == nullptr) {
+        return ndk::ScopedAStatus::fromExceptionCode(EX_NULL_POINTER);
+    }
+    ndk::ScopedAStatus ret = callback->getCurrentUsbFunctionsCb(
+            mCurrentUsbFunctions,
+            mCurrentUsbFunctionsApplied ? Status::FUNCTIONS_APPLIED : Status::FUNCTIONS_NOT_APPLIED,
+            transactionId);
+    if (!ret.isOk()) ALOGE("Call to getCurrentUsbFunctionsCb failed %s", ret.getDescription().c_str());
+    return ret;
 }
 
-V1_0::Status UsbGadget::tearDownGadget() {
-    if (resetGadget() != Status::SUCCESS)
-        return Status::ERROR;
+ndk::ScopedAStatus UsbGadget::getUsbSpeed(const std::shared_ptr<IUsbGadgetCallback>& callback,
+                                          int64_t transactionId) {
+    if (callback == nullptr) {
+        return ndk::ScopedAStatus::fromExceptionCode(EX_NULL_POINTER);
+    }
+    std::string current;
+    UsbSpeed speed = UsbSpeed::UNKNOWN;
+    if (ReadFileToString(kUdcSpeedPath, &current)) {
+        current = Trim(current);
+        if (current == "low-speed") speed = UsbSpeed::LOWSPEED;
+        else if (current == "full-speed") speed = UsbSpeed::FULLSPEED;
+        else if (current == "high-speed") speed = UsbSpeed::HIGHSPEED;
+        else if (current == "super-speed") speed = UsbSpeed::SUPERSPEED;
+        else if (current == "super-speed-plus") speed = UsbSpeed::SUPERSPEED_10Gb;
+    } else {
+        ALOGE("failed to read %s", kUdcSpeedPath);
+    }
+    ndk::ScopedAStatus ret = callback->getUsbSpeedCb(speed, transactionId);
+    if (!ret.isOk()) ALOGE("Call to getUsbSpeedCb failed %s", ret.getDescription().c_str());
+    return ret;
+}
+
+Status UsbGadget::tearDownGadget() {
+    if (resetGadget() != Status::SUCCESS) return Status::ERROR;
 
     if (monitorFfs.isMonitorRunning()) {
         monitorFfs.reset();
@@ -67,16 +101,12 @@ V1_0::Status UsbGadget::tearDownGadget() {
     return Status::SUCCESS;
 }
 
-// UsbManager.FUNCTION_UVC == AIDL GadgetFunction::UVC; not in the HIDL 1.x enum,
-// the framework passes the bit through unchanged.
-static constexpr uint64_t kUvcFunction = 1ULL << 7;
-
-static V1_0::Status validateAndSetVidPid(uint64_t functions) {
-    V1_0::Status ret = Status::SUCCESS;
+static Status validateAndSetVidPid(int64_t functions) {
+    Status ret = Status::SUCCESS;
     std::string vendorFunctions = getVendorFunctions();
 
     switch (functions) {
-        case static_cast<uint64_t>(GadgetFunction::MTP):
+        case GadgetFunction::MTP:
             if (vendorFunctions == "diag") {
                 ret = setVidPid("0x05C6", "0x901B");
             } else {
@@ -100,7 +130,7 @@ static V1_0::Status validateAndSetVidPid(uint64_t functions) {
                 }
             }
             break;
-        case static_cast<uint64_t>(GadgetFunction::RNDIS):
+        case GadgetFunction::RNDIS:
             if (vendorFunctions == "diag") {
                 ret = setVidPid("0x05C6", "0x902C");
             } else if (vendorFunctions == "serial_cdev,diag") {
@@ -132,7 +162,7 @@ static V1_0::Status validateAndSetVidPid(uint64_t functions) {
                 }
             }
             break;
-        case static_cast<uint64_t>(GadgetFunction::PTP):
+        case GadgetFunction::PTP:
             if (!(vendorFunctions == "user" || vendorFunctions == "")) {
                 ALOGE("Invalid vendorFunctions set: %s", vendorFunctions.c_str());
                 ret = Status::CONFIGURATION_NOT_SUPPORTED;
@@ -148,7 +178,7 @@ static V1_0::Status validateAndSetVidPid(uint64_t functions) {
                 ret = setVidPid("0x18d1", "0x4ee6");
             }
             break;
-        case static_cast<uint64_t>(GadgetFunction::ADB):
+        case GadgetFunction::ADB:
             if (vendorFunctions == "diag") {
                 ret = setVidPid("0x05C6", "0x901D");
             } else if (vendorFunctions == "diag,serial_cdev,rmnet_gsi") {
@@ -169,7 +199,7 @@ static V1_0::Status validateAndSetVidPid(uint64_t functions) {
                 }
             }
             break;
-        case static_cast<uint64_t>(GadgetFunction::MIDI):
+        case GadgetFunction::MIDI:
             if (!(vendorFunctions == "user" || vendorFunctions == "")) {
                 ALOGE("Invalid vendorFunctions set: %s", vendorFunctions.c_str());
                 ret = Status::CONFIGURATION_NOT_SUPPORTED;
@@ -185,7 +215,7 @@ static V1_0::Status validateAndSetVidPid(uint64_t functions) {
                 ret = setVidPid("0x18d1", "0x4ee9");
             }
             break;
-        case static_cast<uint64_t>(GadgetFunction::ACCESSORY):
+        case GadgetFunction::ACCESSORY:
             if (!(vendorFunctions == "user" || vendorFunctions == ""))
                 ALOGE("Invalid vendorFunctions set: %s", vendorFunctions.c_str());
             ret = setVidPid("0x18d1", "0x2d00");
@@ -195,7 +225,7 @@ static V1_0::Status validateAndSetVidPid(uint64_t functions) {
                 ALOGE("Invalid vendorFunctions set: %s", vendorFunctions.c_str());
             ret = setVidPid("0x18d1", "0x2d01");
             break;
-        case static_cast<uint64_t>(GadgetFunction::AUDIO_SOURCE):
+        case GadgetFunction::AUDIO_SOURCE:
             if (!(vendorFunctions == "user" || vendorFunctions == ""))
                 ALOGE("Invalid vendorFunctions set: %s", vendorFunctions.c_str());
             ret = setVidPid("0x18d1", "0x2d02");
@@ -215,10 +245,10 @@ static V1_0::Status validateAndSetVidPid(uint64_t functions) {
                 ALOGE("Invalid vendorFunctions set: %s", vendorFunctions.c_str());
             ret = setVidPid("0x18d1", "0x2d05");
             break;
-        case kUvcFunction:
+        case GadgetFunction::UVC:
             ret = setVidPid("0x18d1", "0x4eed");
             break;
-        case static_cast<uint64_t>(GadgetFunction::ADB) | kUvcFunction:
+        case GadgetFunction::ADB | GadgetFunction::UVC:
             ret = setVidPid("0x18d1", "0x4eee");
             break;
         default:
@@ -228,80 +258,64 @@ static V1_0::Status validateAndSetVidPid(uint64_t functions) {
     return ret;
 }
 
-Return<Status> UsbGadget::reset() {
+ndk::ScopedAStatus UsbGadget::reset(const std::shared_ptr<IUsbGadgetCallback>& callback,
+                                    int64_t transactionId) {
     ALOGI("USB Gadget reset");
+    Status status = Status::SUCCESS;
 
     if (!WriteStringToFile("none", PULLUP_PATH)) {
         ALOGI("Gadget cannot be pulled down");
-        return Status::ERROR;
+        status = Status::ERROR;
+    } else {
+        usleep(kDisconnectWaitUs);
+        if (!WriteStringToFile(kGadgetName, PULLUP_PATH)) {
+            ALOGI("Gadget cannot be pulled up");
+            status = Status::ERROR;
+        }
     }
 
-    usleep(kDisconnectWaitUs);
-
-    if (!WriteStringToFile(kGadgetName, PULLUP_PATH)) {
-        ALOGI("Gadget cannot be pulled up");
-        return Status::ERROR;
+    if (callback) callback->resetCb(status, transactionId);
+    if (status != Status::SUCCESS) {
+        return ndk::ScopedAStatus::fromServiceSpecificErrorWithMessage(-1, "reset failed");
     }
-
-    return Status::SUCCESS;
+    return ndk::ScopedAStatus::ok();
 }
 
-V1_0::Status UsbGadget::setupFunctions(uint64_t functions,
-                                       const sp<V1_0::IUsbGadgetCallback> &callback,
-                                       uint64_t timeout) {
+Status UsbGadget::setupFunctions(uint64_t functions,
+                                 const std::shared_ptr<IUsbGadgetCallback>& callback,
+                                 int64_t timeoutMs, int64_t transactionId) {
     bool ffsEnabled = false;
     int i = 0;
 
+    // MTP/PTP, MIDI, accessory, audio source, RNDIS and UVC (ro.usb.uvc.enabled).
     if (addGenericAndroidFunctions(&monitorFfs, functions, &ffsEnabled, &i) != Status::SUCCESS)
         return Status::ERROR;
-
-    if ((functions & kUvcFunction) != 0) {
-        if (!::android::base::GetBoolProperty("ro.usb.uvc.enabled", false)) {
-            ALOGE("UVC function disabled by config");
-            return Status::ERROR;
-        }
-        ALOGI("setCurrentUsbFunctions uvc");
-        if (linkFunction("uvc.0", i++))
-            return Status::ERROR;
-    }
 
     std::string vendorFunctions = getVendorFunctions();
 
     if (vendorFunctions != "") {
         ALOGI("enable usbradio debug functions");
-        char *function = strtok(const_cast<char *>(vendorFunctions.c_str()), ",");
-        while (function != NULL) {
-            if (string(function) == "diag" && linkFunction("diag.diag", i++))
-                return Status::ERROR;
-            if (string(function) == "diag_mdm" && linkFunction("diag.diag_mdm", i++))
-                return Status::ERROR;
-            if (string(function) == "qdss" && linkFunction("qdss.qdss", i++))
-                return Status::ERROR;
-            if (string(function) == "qdss_mdm" && linkFunction("qdss.qdss_mdm", i++))
-                return Status::ERROR;
-            if (string(function) == "serial_cdev" && linkFunction("cser.dun.0", i++))
-                return Status::ERROR;
-            if (string(function) == "dpl_gsi" && linkFunction("gsi.dpl", i++))
-                return Status::ERROR;
-            if (string(function) == "rmnet_gsi" && linkFunction("gsi.rmnet", i++))
-                return Status::ERROR;
-            function = strtok(NULL, ",");
+        for (const auto& function : ::android::base::Split(vendorFunctions, ",")) {
+            if (function == "diag" && linkFunction("diag.diag", i++)) return Status::ERROR;
+            if (function == "diag_mdm" && linkFunction("diag.diag_mdm", i++)) return Status::ERROR;
+            if (function == "qdss" && linkFunction("qdss.qdss", i++)) return Status::ERROR;
+            if (function == "qdss_mdm" && linkFunction("qdss.qdss_mdm", i++)) return Status::ERROR;
+            if (function == "serial_cdev" && linkFunction("cser.dun.0", i++)) return Status::ERROR;
+            if (function == "dpl_gsi" && linkFunction("gsi.dpl", i++)) return Status::ERROR;
+            if (function == "rmnet_gsi" && linkFunction("gsi.rmnet", i++)) return Status::ERROR;
         }
     }
 
     if ((functions & GadgetFunction::ADB) != 0) {
         ffsEnabled = true;
-        if (addAdb(&monitorFfs, &i) != Status::SUCCESS)
-            return Status::ERROR;
+        if (addAdb(&monitorFfs, &i) != Status::SUCCESS) return Status::ERROR;
     }
 
     // Pull up the gadget right away when there are no ffs functions.
     if (!ffsEnabled) {
-        if (!WriteStringToFile(kGadgetName, PULLUP_PATH))
-            return Status::ERROR;
+        if (!WriteStringToFile(kGadgetName, PULLUP_PATH)) return Status::ERROR;
         mCurrentUsbFunctionsApplied = true;
-        if (callback)
-            callback->setCurrentUsbFunctionsCb(functions, Status::SUCCESS);
+        if (callback) callback->setCurrentUsbFunctionsCb(functions, Status::SUCCESS, transactionId);
         return Status::SUCCESS;
     }
 
@@ -311,30 +325,29 @@ V1_0::Status UsbGadget::setupFunctions(uint64_t functions,
     // dies and restarts.
     monitorFfs.startMonitor();
 
-    if (kDebug)
-        ALOGI("Mainthread in Cv");
+    if (kDebug) ALOGI("Mainthread in Cv");
 
     if (callback) {
-        bool pullup = monitorFfs.waitForPullUp(timeout);
-        Return<void> ret = callback->setCurrentUsbFunctionsCb(
-            functions, pullup ? Status::SUCCESS : Status::ERROR);
+        bool pullup = monitorFfs.waitForPullUp(timeoutMs);
+        ndk::ScopedAStatus ret = callback->setCurrentUsbFunctionsCb(
+                functions, pullup ? Status::SUCCESS : Status::ERROR, transactionId);
         if (!ret.isOk())
-            ALOGE("setCurrentUsbFunctionsCb error %s", ret.description().c_str());
+            ALOGE("setCurrentUsbFunctionsCb error %s", ret.getDescription().c_str());
     }
 
     return Status::SUCCESS;
 }
 
-Return<void> UsbGadget::setCurrentUsbFunctions(uint64_t functions,
-                                               const sp<V1_0::IUsbGadgetCallback> &callback,
-                                               uint64_t timeout) {
+ndk::ScopedAStatus UsbGadget::setCurrentUsbFunctions(
+        int64_t functions, const std::shared_ptr<IUsbGadgetCallback>& callback,
+        int64_t timeoutMs, int64_t transactionId) {
     std::unique_lock<std::mutex> lk(mLockSetCurrentFunction);
 
     mCurrentUsbFunctions = functions;
     mCurrentUsbFunctionsApplied = false;
 
     // Unlink the gadget and stop the monitor if running.
-    V1_0::Status status = tearDownGadget();
+    Status status = tearDownGadget();
     if (status != Status::SUCCESS) {
         goto error;
     }
@@ -344,41 +357,42 @@ Return<void> UsbGadget::setCurrentUsbFunctions(uint64_t functions,
     // Leave the gadget pulled down to give time for the host to sense disconnect.
     usleep(kDisconnectWaitUs);
 
-    if (functions == static_cast<uint64_t>(GadgetFunction::NONE)) {
-        if (callback == NULL)
-            return Void();
-        Return<void> ret = callback->setCurrentUsbFunctionsCb(functions, Status::SUCCESS);
+    if (functions == GadgetFunction::NONE) {
+        if (callback == nullptr) return ndk::ScopedAStatus::ok();
+        ndk::ScopedAStatus ret =
+                callback->setCurrentUsbFunctionsCb(functions, Status::SUCCESS, transactionId);
         if (!ret.isOk())
-            ALOGE("Error while calling setCurrentUsbFunctionsCb %s", ret.description().c_str());
-        return Void();
+            ALOGE("Error while calling setCurrentUsbFunctionsCb %s", ret.getDescription().c_str());
+        return ndk::ScopedAStatus::ok();
     }
 
     status = validateAndSetVidPid(functions);
-
     if (status != Status::SUCCESS) {
         goto error;
     }
 
-    status = setupFunctions(functions, callback, timeout);
+    status = setupFunctions(functions, callback, timeoutMs, transactionId);
     if (status != Status::SUCCESS) {
         goto error;
     }
 
     ALOGI("Usb Gadget setcurrent functions called successfully");
-    return Void();
+    return ndk::ScopedAStatus::ok();
 
 error:
     ALOGI("Usb Gadget setcurrent functions failed");
-    if (callback == NULL)
-        return Void();
-    Return<void> ret = callback->setCurrentUsbFunctionsCb(functions, status);
+    if (callback == nullptr)
+        return ndk::ScopedAStatus::fromServiceSpecificErrorWithMessage(
+                -1, "Usb Gadget setcurrent functions failed");
+    ndk::ScopedAStatus ret = callback->setCurrentUsbFunctionsCb(functions, status, transactionId);
     if (!ret.isOk())
-        ALOGE("Error while calling setCurrentUsbFunctionsCb %s", ret.description().c_str());
-    return Void();
+        ALOGE("Error while calling setCurrentUsbFunctionsCb %s", ret.getDescription().c_str());
+    return ndk::ScopedAStatus::fromServiceSpecificErrorWithMessage(
+            -1, "Usb Gadget setcurrent functions failed");
 }
-}  // namespace implementation
-}  // namespace V1_1
+
 }  // namespace gadget
 }  // namespace usb
 }  // namespace hardware
 }  // namespace android
+}  // namespace aidl
