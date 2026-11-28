@@ -377,7 +377,7 @@ PRODUCT_PACKAGES += \
     android.hardware.camera.provider@2.7-service-google
 
 PRODUCT_PACKAGES += \
-    android.hardware.sensors@2.0-service.multihal
+    android.hardware.sensors-service.multihal
 
 PRODUCT_PACKAGES += \
     fs_config_dirs \
