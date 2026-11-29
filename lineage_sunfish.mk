@@ -5,6 +5,10 @@
 #
 
 # Inherit some common Lineage stuff.
+# CAS: AIDL com.android.hardware.cas APEX instead of HIDL cas@1.2-service.
+# Read by build/make/target/product/base_vendor.mk, so it must be set before the inherits.
+TARGET_REQUIRES_HIDL_CAS_HAL := false
+
 $(call inherit-product, vendor/lineage/config/common_full_phone.mk)
 
 # Inherit device configuration
