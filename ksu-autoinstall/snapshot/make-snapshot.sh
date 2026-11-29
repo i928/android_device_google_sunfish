@@ -24,7 +24,7 @@ TMP=/data/local/tmp/ksu-snapshot-build
 # Relative to /data/adb.
 INCLUDE="modules bindhosts susfs4ksu hybrid-mount/config.toml hybrid-mount/module_blacklist.toml
 post-fs-data.d/rezygisk.sh post-mount.d/rezygisk.sh boot-completed.d/hmaoss.sh metamodule
-lowbatt.conf"
+lowbatt.conf zygisk-detach"
 
 # Modules whose installer leaves them disabled on a first install (opt-in):
 # their disable flag is the state to ship, not a pending change.
