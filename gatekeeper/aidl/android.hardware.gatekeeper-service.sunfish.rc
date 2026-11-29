@@ -1,0 +1,4 @@
+service vendor.gatekeeper-default /vendor/bin/hw/android.hardware.gatekeeper-service.sunfish
+    class early_hal
+    user system
+    group system
