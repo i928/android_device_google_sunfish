@@ -1,0 +1,25 @@
+//
+// Copyright (C) 2026 The LineageOS Project
+//
+// SPDX-License-Identifier: Apache-2.0
+//
+
+cc_binary {
+    name: "android.hardware.gatekeeper-service.sunfish",
+    relative_install_path: "hw",
+    init_rc: ["android.hardware.gatekeeper-service.sunfish.rc"],
+    vintf_fragments: ["android.hardware.gatekeeper-service.sunfish.xml"],
+    srcs: ["service.cpp"],
+    header_libs: ["libhardware_headers"],
+    shared_libs: [
+        "android.hardware.gatekeeper-V1-ndk",
+        "android.hardware.gatekeeper@1.0",
+        "libbase",
+        "libbinder_ndk",
+        "libgatekeeper",
+        "libhidlbase",
+        "liblog",
+        "libutils",
+    ],
+    proprietary: true,
+}
