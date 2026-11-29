@@ -345,7 +345,7 @@ PRODUCT_PACKAGES += \
 PRODUCT_PACKAGES += \
     Tag \
     android.hardware.nfc-service.st \
-    android.hardware.secure_element@1.0-service.st \
+    android.hardware.secure_element-service.sunfish \
     NfcOverlaySunfish
 
 PRODUCT_COPY_FILES += \
