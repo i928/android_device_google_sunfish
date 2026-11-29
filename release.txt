@@ -17,6 +17,9 @@ susfs
 Hybrid-Mount
 lowbatt
 f2fs_compress
+# Keeps Play Store from updating the baked Pixel Camera; the zip carries
+# detach.txt (com.google.android.GoogleCamera), applied on install.
+zygisk-detach
 
 # install-apps.sh installs the official KernelSU-Next manager (ksu-official/,
 # shipped in every release build) and install-apps/ apks as user apps.
@@ -27,4 +30,6 @@ install-apps
 AuroraStore
 MicroG
 Gboard
+# Pixel Camera; zygisk-detach keeps Play Store from updating it.
+GoogleCamera
 privapp-permissions-gboard.xml
