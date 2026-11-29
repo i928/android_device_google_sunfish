@@ -28,7 +28,7 @@ lowbatt.conf zygisk-detach"
 
 # Modules whose installer leaves them disabled on a first install (opt-in):
 # their disable flag is the state to ship, not a pending change.
-DISABLED_OK="f2fs_compress lowbatt"
+DISABLED_OK="f2fs_compress lowbatt zygisk_vector"
 
 # Runtime files inside module dirs, relative to /data/adb. .bootstrapped makes
 # AlwaysStrong skip its own first-boot Action; pif.prop/custom.pif.prop and the
