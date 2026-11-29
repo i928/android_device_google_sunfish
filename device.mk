@@ -64,6 +64,10 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/developer_gsi_keys.mk)
 PRODUCT_CHARACTERISTICS := nosdcard
 PRODUCT_SHIPPING_API_LEVEL := 29
 
+# Bluetooth: AIDL IBluetoothHci wrapper around the QTI HIDL passthrough impl
+PRODUCT_PACKAGES += \
+    android.hardware.bluetooth-service.sunfish
+
 # Enforce native interfaces of product partition as VNDK
 PRODUCT_PRODUCT_VNDK_VERSION := current
 
