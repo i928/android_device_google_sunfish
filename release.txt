@@ -33,3 +33,9 @@ Gboard
 # Pixel Camera; zygisk-detach keeps Play Store from updating it.
 GoogleCamera
 privapp-permissions-gboard.xml
+# Current Play versions of Google system apps (Carrier Services, eSIM, Android
+# Auto, Play services, Google app, Play Store, ...) replacing the ROM's older
+# copies (overrides). Must ship: the ROM
+# copy is gone, so leaving them out of a transition build would hide the app
+# itself. Includes privapp-permissions-SysUpd.xml and -SysUpd-gapps.xml.
+SysUpd
