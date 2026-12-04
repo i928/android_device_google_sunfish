@@ -67,9 +67,11 @@ BOARD_VENDORIMAGE_FILE_SYSTEM_TYPE := erofs
 BOARD_SEPOLICY_DIRS += device/google/sunfish/sepolicy-lineage/dynamic
 BOARD_SEPOLICY_DIRS += device/google/sunfish/sepolicy-lineage/vendor
 # prebuilts/extra-apps is untracked local content (see device.mk); skip its
-# sepolicy when a freshly synced tree does not have it.
+# sepolicy when a freshly synced tree does not have it. Its file_contexts labels
+# /product/app, so it belongs to the product policy: Android 17's Treble
+# labeling check rejects vendor file_contexts that label platform partitions.
 ifneq ($(wildcard device/google/sunfish/prebuilts/extra-apps/sepolicy/file_contexts),)
-BOARD_SEPOLICY_DIRS += device/google/sunfish/prebuilts/extra-apps/sepolicy
+PRODUCT_PRIVATE_SEPOLICY_DIRS += device/google/sunfish/prebuilts/extra-apps/sepolicy
 endif
 
 # Verified Boot
