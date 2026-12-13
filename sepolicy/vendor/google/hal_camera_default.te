@@ -32,6 +32,8 @@ dontaudit hal_camera_default statsd:unix_dgram_socket sendto;
 set_prop(hal_camera_default, camera_prop)
 get_prop(hal_camera_default, camera_ro_prop)
 get_prop(hal_camera_default, vendor_display_prop)
+# A17: the camera provider reads ro.zygote.disable_gl_preload at start
+get_prop(hal_camera_default, zygote_config_prop)
 
 
 # For camera debugging
