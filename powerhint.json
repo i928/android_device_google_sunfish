@@ -231,7 +231,11 @@
     },
     {
       "Name": "L3LittleClusterMinFreq",
-      "Paths": ["/sys/class/devfreq/soc:qcom,cpu0-cpu-l3-lat/min_freq"],
+      "Paths": [
+        "/sys/class/devfreq/soc:qcom,cpu0-cpu-l3-lat/min_freq",
+        "/sys/class/devfreq/18321000.qcom,devfreq-l3:qcom,cpu0-cpu-l3-lat/min_freq"
+      ],
+      "AllowFailure": true,
       "Values": [
         "1459200000",
         "300000000"
@@ -249,7 +253,11 @@
     },
     {
       "Name": "L3BigClusterMinFreq",
-      "Paths": ["/sys/class/devfreq/soc:qcom,cpu6-cpu-l3-lat/min_freq"],
+      "Paths": [
+        "/sys/class/devfreq/soc:qcom,cpu6-cpu-l3-lat/min_freq",
+        "/sys/class/devfreq/18321000.qcom,devfreq-l3:qcom,cpu6-cpu-l3-lat/min_freq"
+      ],
+      "AllowFailure": true,
       "Values": [
         "1459200000",
         "300000000"
