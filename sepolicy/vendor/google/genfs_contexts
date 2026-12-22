@@ -184,3 +184,31 @@ genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.q
 genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.qcom,spmi:qcom,pm6150@0:qpnp,qg/power_supply/bms/wakeup                                                      u:object_r:sysfs_wakeup:s0
 genfscon sysfs /devices/platform/soc/c440000.qcom,spmi/spmi-0/spmi0-00/c440000.qcom,spmi:qcom,pm6150@0:qcom,pm6150_rtc/rtc/rtc0/wakeup                                                      u:object_r:sysfs_wakeup:s0
 genfscon sysfs /devices/platform/soc/a600000.ssusb/a600000.dwc3/udc                                                                                                                     u:object_r:sysfs_udc:s0
+
+# msm-4.19: device wakeup sources (subsystems, smp2p, ipa, BT UART, fingerprint, ...)
+genfscon sysfs /devices/platform/soc/62400000.qcom,lpass/wakeup                                                u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/8300000.qcom,turing/wakeup                                                u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/4080000.qcom,mss/wakeup                                                   u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/aae0000.qcom,venus/wakeup                                                 u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/9800000.qcom,npu/wakeup                                                   u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/1e00000.qcom,ipa/wakeup                                                   u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/88c000.qcom,qup_uart/wakeup                                               u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/soc:qcom,ipa_fws/wakeup                                                   u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/soc:qcom,kgsl-hyp/wakeup                                                  u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/soc:qcom,smp2p-adsp/wakeup                                                u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/soc:qcom,smp2p-cdsp/wakeup                                                u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/soc:qcom,smp2p-modem/wakeup                                               u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/soc:qcom,smp2p_sleepstate/wakeup                                          u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/soc:keydebug/keycombo.0.auto/wakeup                                       u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/soc:fp_fpc1020/wakeup                                                     u:object_r:sysfs_wakeup:s0
+genfscon sysfs /devices/platform/soc/a8c000.i2c/i2c-2/2-005a/wakeup                                            u:object_r:sysfs_wakeup:s0
+
+# msm-4.19: hwc scans /sys/class/video4linux/*/name for sde_rotator; the camera nodes come first
+genfscon sysfs /devices/platform/soc/soc:qcom,cam-req-mgr/video4linux                                          u:object_r:sysfs_msm_subsys:s0
+genfscon sysfs /devices/platform/cam_sync/video4linux                                                          u:object_r:sysfs_msm_subsys:s0
+
+# msm-4.19: the L3 devfreq voters are children of the devfreq-l3 device
+genfscon sysfs /devices/platform/soc/18321000.qcom,devfreq-l3                                                  u:object_r:sysfs_msm_subsys:s0
+
+# msm-4.19: netmgrd sets the rmnet_perf mode
+genfscon sysfs /module/rmnet_perf                                                                              u:object_r:sysfs_net:s0

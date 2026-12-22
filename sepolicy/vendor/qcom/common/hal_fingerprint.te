@@ -11,3 +11,7 @@ dontaudit hal_fingerprint_default sysfs_rmtfs:dir search;
 dontaudit hal_fingerprint_default sysfs_rmtfs:file r_file_perms;
 dontaudit hal_fingerprint_default sysfs_thermal:dir search;
 dontaudit hal_fingerprint_default sysfs_thermal:file r_file_perms;
+
+# The HAL reads the modalias of every platform device to find the sensor. On
+# msm-4.19 the RTC alarmtimer is one of them (rtc/rtc0/alarmtimer.*.auto).
+r_dir_file(hal_fingerprint_default, sysfs_rtc)
