@@ -6,8 +6,20 @@
 
 # Kernel
 BOARD_KERNEL_IMAGE_NAME := Image.lz4
+include device/google/sunfish/sunfish-kernel.mk
+ifeq ($(SUNFISH_KERNEL),4.19)
+TARGET_KERNEL_CONFIG := vendor/sm8150-perf_defconfig vendor/sunfish.config
+TARGET_KERNEL_SOURCE := kernel/google/msm-4.19
+# Userspace (and the vendor blobs) stay on the msm-4.14 UAPI headers.
+TARGET_KERNEL_HEADERS_SOURCE := kernel/google/msm-4.14
+# boot.img: the one sdmmagpie base dtb. dtbo.img: see dtbo-4.19.cfg.
+TARGET_DTB_LIST_WILDCARD := google/sdmmagpie-sunfish
+BOARD_KERNEL_SEPARATED_DTBO := true
+BOARD_DTBO_CFG := device/google/sunfish/dtbo-4.19.cfg
+else
 TARGET_KERNEL_CONFIG := sunfish_defconfig
 TARGET_KERNEL_SOURCE := kernel/google/msm-4.14
+endif
 
 # SUNFISH_KERNEL_DEBUG=<variant> builds the kernel with the options of
 # $(TARGET_KERNEL_SOURCE)/build.config.sunfish_<variant> (kasan, khwasan,
@@ -53,6 +65,14 @@ TARGET_KERNEL_ADDITIONAL_FLAGS += KSU_VERSION_TAG_OVERRIDE=v3.4.1
 # platform prebuilts/clang/host). Unset both lines for the LineageOS default.
 TARGET_KERNEL_CLANG_VERSION := r614150
 TARGET_KERNEL_CLANG_PATH := $(abspath .)/prebuilts/clang/kernel/$(HOST_PREBUILT_TAG)/clang-$(TARGET_KERNEL_CLANG_VERSION)
+ifeq ($(SUNFISH_KERNEL),4.19)
+# Same setup as crosshatch's and coral's msm-4.19 builds: ld.lld for the LTO
+# link, no LLVM_IAS.
+TARGET_KERNEL_LLVM_BINUTILS := false
+TARGET_KERNEL_ADDITIONAL_FLAGS += \
+    LD=$(TARGET_KERNEL_CLANG_PATH)/bin/ld.lld \
+    DTC_OVERLAY_TEST_EXT=$(abspath .)/prebuilts/misc/linux-x86/libufdt/ufdt_apply_overlay
+endif
 TARGET_NEEDS_DTBOIMAGE := true
 
 # Partitions
